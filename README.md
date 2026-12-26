@@ -48,7 +48,9 @@
   - 上传、下载与预览全部使用 S3 预签名 URL 在客户端与对象存储之间直连，不消耗 Worker 流量。
   - 支持新建文件夹、拖拽上传、重命名、移动、批量删除、收藏、搜索与排序。
 - **在线预览与分发**
-  - 支持图片、视频、音频、PDF 与文本/代码在线预览。
+  - 支持图片、视频、音频、PDF、**Markdown 富文本渲染**、**代码高亮 / JSON 格式化**、**CSV/TSV 表格预览**。
+  - **Office 在线阅读**：`.docx` / `.xlsx` / `.xls` 默认纯前端隐私本地解析（不经第三方），一键切换 Microsoft Office Online Viewer 高清排版（`.doc` / `.ppt` / `.pptx` 支持确认后调用微软预览）。
+  - **`.zip` 在线浏览器**：基于 HTTP Range 请求按需读取目录（不下载整包），支持搜索、单文件预览（图片/文本/PDF）与单文件提取下载；存储桶未开放 Range 跨域时自动提供小文件回退。
   - **永久图床（`/i/:code`）**：生成固定短链并 302 跳转至内联预签名地址，内置 Markdown / HTML / BBCode 一键复制。
   - **独立分享页（`/s/:code`）**：支持提取码与过期时间控制，提供 IINA / PotPlayer / VLC 外部播放器直链调用与直链复制。
 - **VPS 离线下载与实时探针**
@@ -171,7 +173,7 @@ npx wrangler deploy
     "AllowedOrigins": ["*"],
     "AllowedMethods": ["GET", "PUT", "HEAD", "DELETE"],
     "AllowedHeaders": ["*"],
-    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
     "MaxAgeSeconds": 3600
   }
 ]
@@ -230,8 +232,10 @@ systemctl restart lumina-aria2 lumina-agent
 │   ├── index.html           # 主应用入口
 │   ├── share.html           # 独立分享页
 │   ├── app.js               # 前端业务与交互逻辑
+│   ├── preview.js           # 增强预览模块（Markdown / 代码 / 表格 / Office / ZIP）
 │   ├── styles.css           # 基础布局与组件样式
 │   ├── styles-minimal.css   # 极简雾霾蓝主题变量与覆写（浅/深色）
+│   ├── styles-preview.css   # 增强预览组件样式
 │   ├── bg-minimal-*.jpg     # 浅色 / 深色极简背景图
 │   └── favicon.* / apple-touch-icon.png
 ├── src/

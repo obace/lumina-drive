@@ -1,4 +1,5 @@
 // Lumina Drive Frontend (ES Module)
+import { canRichPreview, renderRichPreview } from './preview.js?v=w21';
 
 const state = {
   authRequired: false,
@@ -1862,18 +1863,13 @@ async function openPreview(idx) {
       </div>`;
   } else if (file.type === 'pdf') {
     stage.innerHTML = `<iframe src="${esc(directUrl)}"></iframe>`;
-  } else if (file.canTextPreview && file.size <= 1024 * 1024) {
-    try {
-      const data = await api(`/api/files/text?storageId=${encodeURIComponent(state.storageId)}&key=${encodeURIComponent(file.key)}`);
-      stage.innerHTML = `<pre class="preview-code">${esc(data.content)}</pre>`;
-    } catch (err) {
-      stage.innerHTML = `
-        <div class="preview-generic-card">
-          <h3>无法预览文本</h3>
-          <p>${esc(err.message)}</p>
-          <a class="btn btn-primary" href="${esc(directUrl)}&dl=1">下载查看</a>
-        </div>`;
-    }
+  } else if (canRichPreview(file) && (!file.canTextPreview || file.size <= 2 * 1024 * 1024 || ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip'].includes(String(file.ext || '').toLowerCase()))) {
+    await renderRichPreview(stage, file, {
+      api,
+      storageId: state.storageId,
+      downloadUrl: `${directUrl}&dl=1`,
+      toast,
+    });
   } else {
     stage.innerHTML = `
       <div class="preview-generic-card">

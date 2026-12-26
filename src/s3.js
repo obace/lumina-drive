@@ -220,6 +220,8 @@ export async function s3TryConfigureCors(storage, origins = ['*']) {
     <ExposeHeader>ETag</ExposeHeader>
     <ExposeHeader>Content-Length</ExposeHeader>
     <ExposeHeader>Content-Type</ExposeHeader>
+    <ExposeHeader>Content-Range</ExposeHeader>
+    <ExposeHeader>Accept-Ranges</ExposeHeader>
     <MaxAgeSeconds>86400</MaxAgeSeconds>
   </CORSRule>
 </CORSConfiguration>`;

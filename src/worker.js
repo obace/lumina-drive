@@ -33,12 +33,12 @@ const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'mkv', 'm4v', 'avi', 'flv', 'o
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'flac', 'aac', 'm4a', 'ogg', 'opus', 'wma']);
 const ARCHIVE_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'tgz']);
 const DOC_EXTS = new Set([
-  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'txt', 'md', 'rtf', 'epub',
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'tsv', 'txt', 'md', 'rtf', 'epub',
   'json', 'xml', 'yaml', 'yml', 'js', 'ts', 'jsx', 'tsx', 'py', 'go', 'rs', 'java', 'c',
   'cpp', 'h', 'css', 'html', 'sh', 'sql', 'ini', 'conf', 'log', 'env', 'toml',
 ]);
 const TEXT_PREVIEW_EXTS = new Set([
-  'txt', 'md', 'json', 'xml', 'yaml', 'yml', 'csv', 'js', 'ts', 'jsx', 'tsx', 'mjs', 'cjs',
+  'txt', 'md', 'json', 'xml', 'yaml', 'yml', 'csv', 'tsv', 'js', 'ts', 'jsx', 'tsx', 'mjs', 'cjs',
   'py', 'go', 'rs', 'java', 'c', 'cpp', 'h', 'hpp', 'css', 'scss', 'html', 'htm', 'svg',
   'sh', 'bash', 'zsh', 'sql', 'ini', 'conf', 'log', 'toml', 'dockerfile', 'gitignore',
 ]);
@@ -992,6 +992,22 @@ export default {
             contentType: guessContentType(baseName(key)),
           });
           return Response.redirect(signed, 302);
+        }
+
+        if (p === '/api/files/presign-get' && m === 'GET') {
+          const storage = await resolveStorage();
+          const key = sanitizeKey(url.searchParams.get('key') || '');
+          if (!key || key.startsWith(SYSTEM_PREFIX)) return json({ error: '无效路径' }, 400);
+          const dl = url.searchParams.get('dl') === '1';
+          const filename = baseName(key);
+          const contentType = guessContentType(filename);
+          const signed = await s3PresignGet(storage, key, {
+            download: dl,
+            filename,
+            contentType,
+            expiresIn: PRESIGN_TTL,
+          });
+          return json({ ok: true, url: signed, filename, contentType, expiresIn: PRESIGN_TTL });
         }
 
         if (p === '/api/files/text' && m === 'GET') {
