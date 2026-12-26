@@ -12,6 +12,7 @@ const CDN = {
 
 const OFFICE_EXTS = new Set(['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']);
 const ZIP_EXTS = new Set(['zip']);
+const ARCHIVE_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz']);
 const MAX_TABLE_ROWS = 500;
 const MAX_ZIP_FALLBACK_BYTES = 100 * 1024 * 1024;
 const MAX_ZIP_INNER_PREVIEW = 5 * 1024 * 1024;
@@ -68,7 +69,7 @@ function copyToClipboard(text, toast) {
 
 export function canRichPreview(file) {
   const ext = String(file.ext || '').toLowerCase();
-  return OFFICE_EXTS.has(ext) || ZIP_EXTS.has(ext) || Boolean(file.canTextPreview);
+  return OFFICE_EXTS.has(ext) || ARCHIVE_EXTS.has(ext) || Boolean(file.canTextPreview);
 }
 
 function loadingHtml(msg = '加载预览组件中…') {
@@ -145,28 +146,36 @@ async function renderTextPreview(stage, file, ctx) {
     return;
   }
 
+  let savedContent = content;
   let mode = isMd ? 'render' : isTabular ? 'table' : isJson ? 'pretty' : 'code';
   let prettyJson = content;
   let jsonValid = false;
-  if (isJson) {
+  let isDirty = false;
+  let isSaving = false;
+
+  function recomputeJson() {
+    if (!isJson) return;
     try {
       prettyJson = JSON.stringify(JSON.parse(content), null, 2);
       jsonValid = true;
     } catch {
-      mode = 'code';
+      prettyJson = content;
+      jsonValid = false;
     }
   }
+  recomputeJson();
+  if (isJson && !jsonValid) mode = 'code';
 
   let parsedRows = null;
   let filterText = '';
 
   const tabsHtml = isMd
-    ? `<div class="pv-tabs"><button class="pv-tab" data-mode="render">渲染视图</button><button class="pv-tab" data-mode="code">源码</button></div>`
+    ? `<div class="pv-tabs"><button class="pv-tab" data-mode="render">渲染视图</button><button class="pv-tab" data-mode="code">源码</button><button class="pv-tab" data-mode="edit">编辑</button></div>`
     : isTabular
-      ? `<div class="pv-tabs"><button class="pv-tab" data-mode="table">表格视图</button><button class="pv-tab" data-mode="code">源码</button></div>`
+      ? `<div class="pv-tabs"><button class="pv-tab" data-mode="table">表格视图</button><button class="pv-tab" data-mode="code">源码</button><button class="pv-tab" data-mode="edit">编辑</button></div>`
       : isJson && jsonValid
-        ? `<div class="pv-tabs"><button class="pv-tab" data-mode="pretty">格式化</button><button class="pv-tab" data-mode="code">原文</button></div>`
-        : `<span class="pv-badge">${esc((ext || 'TEXT').toUpperCase())}</span>`;
+        ? `<div class="pv-tabs"><button class="pv-tab" data-mode="pretty">格式化</button><button class="pv-tab" data-mode="code">原文</button><button class="pv-tab" data-mode="edit">编辑</button></div>`
+        : `<div class="pv-tabs"><button class="pv-tab" data-mode="code">查看</button><button class="pv-tab" data-mode="edit">编辑</button></div>`;
 
   stage.innerHTML = `
     <div class="pv-shell">
@@ -174,7 +183,9 @@ async function renderTextPreview(stage, file, ctx) {
         ${tabsHtml}
         <div class="pv-tools-right">
           ${isTabular ? `<input class="pv-search" id="pv-tbl-filter" type="search" placeholder="筛选表格内容…" />` : ''}
+          <span class="pv-badge hidden warn" id="pv-dirty-badge">未保存</span>
           <span class="pv-badge" id="pv-stat">${fmtBytes(file.size)}</span>
+          <button type="button" class="pv-btn hidden" id="pv-save-btn" disabled>保存 (Ctrl+S)</button>
           <button type="button" class="pv-btn" id="pv-copy-btn">复制内容</button>
         </div>
       </div>
@@ -184,7 +195,67 @@ async function renderTextPreview(stage, file, ctx) {
   const body = stage.querySelector('#pv-body');
   const stat = stage.querySelector('#pv-stat');
   const copyBtn = stage.querySelector('#pv-copy-btn');
+  const saveBtn = stage.querySelector('#pv-save-btn');
+  const dirtyBadge = stage.querySelector('#pv-dirty-badge');
   const filterInput = stage.querySelector('#pv-tbl-filter');
+
+  function syncDirtyUi() {
+    isDirty = content !== savedContent;
+    dirtyBadge.classList.toggle('hidden', !isDirty);
+    saveBtn.classList.toggle('hidden', mode !== 'edit' && !isDirty);
+    saveBtn.classList.toggle('dirty', isDirty);
+    saveBtn.disabled = !isDirty || isSaving;
+    saveBtn.textContent = isSaving ? '保存中…' : '保存 (Ctrl+S)';
+  }
+
+  async function saveToCloud() {
+    if (!isDirty || isSaving) return;
+    isSaving = true;
+    syncDirtyUi();
+    try {
+      const idx = file.key.lastIndexOf('/');
+      const prefix = idx === -1 ? '' : file.key.slice(0, idx + 1);
+      const mimeMap = {
+        md: 'text/markdown; charset=utf-8',
+        json: 'application/json; charset=utf-8',
+        csv: 'text/csv; charset=utf-8',
+        tsv: 'text/tab-separated-values; charset=utf-8',
+        html: 'text/html; charset=utf-8',
+        css: 'text/css; charset=utf-8',
+        xml: 'application/xml; charset=utf-8',
+        svg: 'image/svg+xml',
+      };
+      const contentType = mimeMap[ext] || 'text/plain; charset=utf-8';
+      const presign = await ctx.api('/api/files/presign-upload', {
+        method: 'POST',
+        body: JSON.stringify({
+          storageId: ctx.storageId,
+          prefix,
+          filename: file.name,
+          contentType,
+          size: new Blob([content]).size,
+        }),
+      });
+      const putResp = await fetch(presign.url, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: content,
+      });
+      if (!putResp.ok) throw new Error(`直传保存失败 (${putResp.status})`);
+      savedContent = content;
+      parsedRows = null;
+      recomputeJson();
+      ctx.toast && ctx.toast('已保存到云端存储', 'success');
+      if (typeof ctx.onSaved === 'function') ctx.onSaved();
+    } catch (err) {
+      ctx.toast && ctx.toast(`保存失败：${err.message}`, 'error');
+    } finally {
+      isSaving = false;
+      syncDirtyUi();
+    }
+  }
+
+  saveBtn.addEventListener('click', saveToCloud);
 
   copyBtn.addEventListener('click', () => {
     const txt = mode === 'pretty' ? prettyJson : content;
@@ -194,6 +265,46 @@ async function renderTextPreview(stage, file, ctx) {
   async function paint() {
     stage.querySelectorAll('.pv-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
     if (filterInput) filterInput.style.display = mode === 'table' ? '' : 'none';
+    syncDirtyUi();
+
+    if (mode === 'edit') {
+      body.innerHTML = `<textarea class="pv-editor" id="pv-editor" spellcheck="false"></textarea>`;
+      const ta = body.querySelector('#pv-editor');
+      ta.value = content;
+      stat.textContent = `${content.split('\n').length} 行 · 编辑模式`;
+      ta.focus();
+      ta.addEventListener('input', () => {
+        content = ta.value;
+        parsedRows = null;
+        recomputeJson();
+        stat.textContent = `${content.split('\n').length} 行 · 编辑模式`;
+        syncDirtyUi();
+      });
+      ta.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          e.stopPropagation();
+          saveToCloud();
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = ta.selectionStart;
+          const end = ta.selectionEnd;
+          ta.value = ta.value.slice(0, start) + '  ' + ta.value.slice(end);
+          ta.selectionStart = ta.selectionEnd = start + 2;
+          content = ta.value;
+          parsedRows = null;
+          recomputeJson();
+          syncDirtyUi();
+        } else if (e.key === 'Escape') {
+          // Avoid closing preview accidentally while editing unsaved text
+          if (isDirty) {
+            e.stopPropagation();
+            ctx.toast && ctx.toast('内容尚未保存，可点击「保存」或再按关闭按钮', 'info');
+          }
+        }
+      });
+      return;
+    }
 
     if (mode === 'render') {
       body.innerHTML = loadingHtml('正在渲染 Markdown…');
@@ -494,6 +605,7 @@ async function renderZipPreview(stage, file, ctx) {
         </div>
         <div class="pv-tools-right">
           <input class="pv-search" id="pv-zip-filter" type="search" placeholder="搜索压缩包内文件…" />
+          ${typeof ctx.onExtract === 'function' ? `<button type="button" class="pv-btn primary" id="pv-cloud-extract">云端解压</button>` : ''}
         </div>
       </div>
       <div class="pv-body" id="pv-body">${loadingHtml('正在通过 Range 请求读取 ZIP 目录（不下载整包）…')}</div>
@@ -503,6 +615,10 @@ async function renderZipPreview(stage, file, ctx) {
   const stat = stage.querySelector('#pv-zip-stat');
   const filterInput = stage.querySelector('#pv-zip-filter');
   const backBtn = stage.querySelector('#pv-zip-back');
+  const extractBtn = stage.querySelector('#pv-cloud-extract');
+  if (extractBtn && typeof ctx.onExtract === 'function') {
+    extractBtn.addEventListener('click', () => ctx.onExtract(file));
+  }
 
   function paintList() {
     backBtn.classList.add('hidden');
@@ -647,6 +763,32 @@ export async function renderRichPreview(stage, file, ctx) {
   }
   if (ZIP_EXTS.has(ext)) {
     return renderZipPreview(stage, file, ctx);
+  }
+  if (ARCHIVE_EXTS.has(ext)) {
+    stage.innerHTML = `
+      <div class="pv-shell">
+        <div class="pv-toolbar">
+          <span class="pv-badge">${esc(ext.toUpperCase())} 压缩包 · ${fmtBytes(file.size)}</span>
+          <div class="pv-tools-right">
+            ${typeof ctx.onExtract === 'function' ? `<button type="button" class="pv-btn primary" id="pv-arc-extract">云端解压到网盘</button>` : ''}
+          </div>
+        </div>
+        <div class="pv-body">
+          <div class="pv-center">
+            <h3>${esc(file.name)}</h3>
+            <p>浏览器暂不支持直接在线浏览 .${esc(ext)} 内部目录。你可以将其交由在线 VPS 节点完成云端解压并自动上传回网盘，或直接下载。</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+              ${typeof ctx.onExtract === 'function' ? `<button type="button" class="pv-btn primary" id="pv-arc-extract-2">交给 VPS 云端解压</button>` : ''}
+              <a class="pv-btn" href="${esc(ctx.downloadUrl)}" target="_blank" rel="noopener">直接下载</a>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    ['#pv-arc-extract', '#pv-arc-extract-2'].forEach((sel) => {
+      const btn = stage.querySelector(sel);
+      if (btn) btn.addEventListener('click', () => ctx.onExtract(file));
+    });
+    return;
   }
   return renderTextPreview(stage, file, ctx);
 }

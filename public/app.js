@@ -1,5 +1,7 @@
 // Lumina Drive Frontend (ES Module)
-import { canRichPreview, renderRichPreview } from './preview.js?v=w21';
+import { canRichPreview, renderRichPreview } from './preview.js?v=w22';
+
+const EXTRACT_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz']);
 
 const state = {
   authRequired: false,
@@ -1541,6 +1543,9 @@ function showContextMenu(anchorOrEvent, item) {
     if (file?.type === 'image') {
       items.push({ label: '图床外链', icon: ICONS.image, onClick: () => openImageLinkDialog(item.key, item.name) });
     }
+    if (file && EXTRACT_EXTS.has(String(file.ext || '').toLowerCase())) {
+      items.push({ label: '云端解压', icon: ICONS.archive, onClick: () => openExtractDialog(file) });
+    }
     items.push({ label: '创建分享', icon: ICONS.share, onClick: () => openShareDialog(item.key, item.name) });
   }
   items.push({ sep: true });
@@ -1863,12 +1868,14 @@ async function openPreview(idx) {
       </div>`;
   } else if (file.type === 'pdf') {
     stage.innerHTML = `<iframe src="${esc(directUrl)}"></iframe>`;
-  } else if (canRichPreview(file) && (!file.canTextPreview || file.size <= 2 * 1024 * 1024 || ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip'].includes(String(file.ext || '').toLowerCase()))) {
+  } else if (canRichPreview(file) && (!file.canTextPreview || file.size <= 2 * 1024 * 1024 || ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz'].includes(String(file.ext || '').toLowerCase()))) {
     await renderRichPreview(stage, file, {
       api,
       storageId: state.storageId,
       downloadUrl: `${directUrl}&dl=1`,
       toast,
+      onSaved: () => loadFiles(true),
+      onExtract: (f) => openExtractDialog(f),
     });
   } else {
     stage.innerHTML = `
@@ -1879,6 +1886,81 @@ async function openPreview(idx) {
         <a class="btn btn-primary" href="${esc(directUrl)}&dl=1">直链下载</a>
       </div>`;
   }
+}
+
+async function openExtractDialog(file) {
+  let nodes = [];
+  let storages = state.storages || [];
+  try {
+    const res = await api('/api/offline/status');
+    nodes = res.nodes || [];
+    if (res.storages?.length) storages = res.storages;
+  } catch (err) {
+    toast(`获取节点失败：${err.message}`, 'error');
+    return;
+  }
+  if (!nodes.length) {
+    openDialog({
+      title: '云端解压',
+      bodyHtml: '<p style="font-size:13.5px;color:var(--text-secondary);line-height:1.6;">当前还没有已接入的 VPS 下载节点。请先在「离线下载」页面部署一个节点后，即可使用大压缩包 / RAR / 7z 云端解压回传功能。</p>',
+      footerButtons: [{ label: '知道了', className: 'btn-primary', onClick: (close) => close() }],
+    });
+    return;
+  }
+  const stem = file.name.replace(/\.(tar\.(gz|bz2|xz)|zip|rar|7z|tar|gz|tgz|bz2|xz)$/i, '') || 'extracted';
+  const dir = file.key.includes('/') ? file.key.slice(0, file.key.lastIndexOf('/') + 1) : '';
+  const defaultPrefix = `${dir}${stem}`;
+
+  const nodeOpts = nodes.map((n) => (
+    `<option value="${esc(n.nodeId)}">${esc(n.name)}${n.online ? '（在线）' : '（离线）'}</option>`
+  )).join('');
+  const storageOpts = storages.map((s) => (
+    `<option value="${esc(s.id)}" ${s.id === state.storageId ? 'selected' : ''}>${esc(s.name)}</option>`
+  )).join('');
+
+  openDialog({
+    title: `云端解压：${file.name}`,
+    bodyHtml: `
+      <div class="form-stack">
+        <p style="margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.5;">
+          任务将交由所选 VPS 节点执行：拉取压缩包 → 解压（支持 zip / rar / 7z / tar）→ 直传回目标存储 → 自动清理 VPS 临时文件。
+        </p>
+        <div class="field"><label>执行节点</label><select id="ex-node">${nodeOpts}</select></div>
+        <div class="field"><label>目标存储源</label><select id="ex-storage">${storageOpts}</select></div>
+        <div class="field"><label>解压到目录</label><input id="ex-prefix" type="text" value="${esc(defaultPrefix)}" placeholder="例如：downloads/unpacked" /></div>
+        <div class="field"><label>解压密码（可选，加密包填写）</label><input id="ex-pw" type="password" autocomplete="off" placeholder="无密码请留空" /></div>
+      </div>`,
+    footerButtons: [
+      { label: '取消', className: 'btn-secondary', onClick: (close) => close() },
+      {
+        label: '下发解压任务',
+        className: 'btn-primary',
+        onClick: async (close) => {
+          const nodeId = $('#ex-node').value;
+          const destStorageId = $('#ex-storage').value;
+          const destPrefix = $('#ex-prefix').value.trim();
+          const password = $('#ex-pw').value;
+          try {
+            const r = await api('/api/offline/extract', {
+              method: 'POST',
+              body: JSON.stringify({
+                nodeId,
+                storageId: state.storageId,
+                key: file.key,
+                destStorageId,
+                destPrefix,
+                password,
+              }),
+            });
+            close();
+            toast(`已下发解压任务到 ${r.nodeName || nodeId}，完成后自动上传至 ${r.destStorageName}/${r.destPrefix}`, 'success');
+          } catch (err) {
+            toast(`下发失败：${err.message}`, 'error');
+          }
+        },
+      },
+    ],
+  });
 }
 
 function closePreview() {

@@ -1333,6 +1333,52 @@ export default {
           return json({ ok: true, queued: stmts.length, nodeId, storageName: storage.name, prefix });
         }
 
+        if (p === '/api/offline/extract' && m === 'POST') {
+          const b = await parseJson(req);
+          const nodeId = String(b.nodeId || '').trim();
+          const key = sanitizeKey(b.key || '');
+          if (!nodeId || !key || key.startsWith(SYSTEM_PREFIX)) {
+            return json({ error: '请选择在线节点并指定有效压缩包' }, 400);
+          }
+          const ext = getFileExt(key);
+          if (!ARCHIVE_EXTS.has(ext)) {
+            return json({ error: `暂不支持解压 .${ext || 'unknown'} 格式` }, 400);
+          }
+          const node = await env.DB.prepare('SELECT node_id, name FROM nodes WHERE node_id = ?').bind(nodeId).first();
+          if (!node) return json({ error: '下载节点不存在' }, 404);
+
+          const srcStorage = await resolveStorage(b.storageId);
+          const destStorage = await resolveStorage(b.destStorageId || srcStorage.id);
+          const fileName = baseName(key);
+          const defaultStem = fileName.replace(/\.(tar\.(gz|bz2|xz)|zip|rar|7z|tar|gz|tgz|bz2|xz)$/i, '') || 'extracted';
+          const destPrefix = normalizeTargetPrefix(b.destPrefix ?? `${parentDir(key)}${defaultStem}`);
+          const password = typeof b.password === 'string' ? b.password : '';
+
+          const cmd = {
+            type: 'extract',
+            storageId: srcStorage.id,
+            storageName: srcStorage.name,
+            bucket: srcStorage.bucket,
+            key,
+            fileName,
+            destStorageId: destStorage.id,
+            destStorageName: destStorage.name,
+            destBucket: destStorage.bucket,
+            destPrefix,
+            password,
+          };
+          await env.DB.prepare('INSERT INTO node_cmds (id, node_id, cmd_json, created_at) VALUES (?, ?, ?, ?)').bind(
+            randomToken(8), nodeId, JSON.stringify(cmd), Date.now()
+          ).run();
+          return json({
+            ok: true,
+            nodeId,
+            nodeName: node.name,
+            destStorageName: destStorage.name,
+            destPrefix,
+          });
+        }
+
         if (p === '/api/offline/task-action' && m === 'POST') {
           const b = await parseJson(req);
           const nodeId = String(b.nodeId || '').trim();

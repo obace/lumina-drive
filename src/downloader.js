@@ -56,18 +56,18 @@ RPC_SECRET=${shSingleQuote(rpcSecret)}
 DOWNLOAD_DIR=${shSingleQuote(safeDir)}
 BASE_DIR="/opt/lumina-dl"
 
-echo "[1/7] 安装基础依赖 (aria2 / curl / jq / unzip / python3 / ffmpeg)..."
+echo "[1/7] 安装基础依赖 (aria2 / curl / jq / unzip / p7zip / python3 / ffmpeg)..."
 if command -v apt-get >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -y -qq
-  apt-get install -y -qq aria2 curl ca-certificates unzip jq util-linux coreutils python3 >/dev/null
+  apt-get install -y -qq aria2 curl ca-certificates unzip p7zip-full jq util-linux coreutils python3 >/dev/null
   apt-get install -y -qq ffmpeg >/dev/null 2>&1 || echo "      [提示] ffmpeg 安装失败，将跳过视频封面与 MKV 转封装"
 elif command -v dnf >/dev/null 2>&1; then
-  dnf install -y -q aria2 curl ca-certificates unzip jq util-linux coreutils python3 >/dev/null || (dnf install -y -q epel-release >/dev/null && dnf install -y -q aria2 curl ca-certificates unzip jq util-linux coreutils python3 >/dev/null)
+  dnf install -y -q aria2 curl ca-certificates unzip p7zip p7zip-plugins jq util-linux coreutils python3 >/dev/null || (dnf install -y -q epel-release >/dev/null && dnf install -y -q aria2 curl ca-certificates unzip p7zip p7zip-plugins jq util-linux coreutils python3 >/dev/null)
   dnf install -y -q ffmpeg >/dev/null 2>&1 || echo "      [提示] ffmpeg 未安装，将跳过视频封面与 MKV 转封装"
 elif command -v yum >/dev/null 2>&1; then
   yum install -y -q epel-release >/dev/null 2>&1 || true
-  yum install -y -q aria2 curl ca-certificates unzip jq util-linux coreutils python3 >/dev/null
+  yum install -y -q aria2 curl ca-certificates unzip p7zip p7zip-plugins jq util-linux coreutils python3 >/dev/null
   yum install -y -q ffmpeg >/dev/null 2>&1 || echo "      [提示] ffmpeg 未安装，将跳过视频封面与 MKV 转封装"
 else
   echo "[错误] 暂不支持当前包管理器，请手动安装 aria2 和 rclone"
@@ -418,6 +418,9 @@ import os
 import platform
 import shutil
 import socket
+import subprocess
+import tempfile
+import threading
 import time
 import urllib.request
 
@@ -592,8 +595,98 @@ def collect_tasks(cfg):
         aria2_ok = False
     return aria2_ok, tasks
 
+def append_upload_log(msg):
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with open("/var/log/lumina-upload.log", "a", encoding="utf-8") as f:
+            f.write(f"[{ts}] {msg}\\n")
+    except Exception:
+        pass
+
+def run_extract_job(cmd):
+    src_sid = cmd.get("storageId") or ""
+    src_bucket = cmd.get("bucket") or ""
+    key = (cmd.get("key") or "").lstrip("/")
+    fname = cmd.get("fileName") or os.path.basename(key) or "archive.zip"
+    dest_sid = cmd.get("destStorageId") or src_sid
+    dest_bucket = cmd.get("destBucket") or src_bucket
+    dest_prefix = (cmd.get("destPrefix") or "").strip("/")
+    password = cmd.get("password") or ""
+    src_remote = f"lumina_{src_sid}:{src_bucket}/{key}"
+    dest_remote = f"lumina_{dest_sid}:{dest_bucket}" + (f"/{dest_prefix}" if dest_prefix else "")
+
+    base_tmp = "/opt/lumina-dl/extract_tmp"
+    os.makedirs(base_tmp, exist_ok=True)
+    workdir = tempfile.mkdtemp(prefix="job_", dir=base_tmp)
+    try:
+        archive_path = os.path.join(workdir, fname)
+        out_dir = os.path.join(workdir, "out")
+        os.makedirs(out_dir, exist_ok=True)
+
+        append_upload_log(f"[解压] 开始拉取: {key} -> {dest_remote}")
+        p_dl = subprocess.run(
+            ["rclone", "copyto", src_remote, archive_path, "--config", RCLONE_CONF, "--retries", "3"],
+            capture_output=True, text=True
+        )
+        if p_dl.returncode != 0:
+            raise RuntimeError(f"拉取压缩包失败: {(p_dl.stderr or p_dl.stdout)[-300:]}")
+
+        low = fname.lower()
+        extract_cmd = None
+        if shutil.which("7z") and not low.endswith((".tar.gz", ".tgz", ".tar.bz2", ".tar.xz", ".tar")):
+            extract_cmd = ["7z", "x", "-y", f"-o{out_dir}"]
+            if password:
+                extract_cmd.append(f"-p{password}")
+            extract_cmd.append(archive_path)
+        elif low.endswith((".tar.gz", ".tgz", ".tar.bz2", ".tar.xz", ".tar")):
+            extract_cmd = ["tar", "-xf", archive_path, "-C", out_dir]
+        elif low.endswith(".zip") and shutil.which("unzip"):
+            extract_cmd = ["unzip", "-o"]
+            if password:
+                extract_cmd.extend(["-P", password])
+            extract_cmd.extend([archive_path, "-d", out_dir])
+        elif low.endswith(".rar") and shutil.which("unrar"):
+            extract_cmd = ["unrar", "x", "-y"]
+            if password:
+                extract_cmd.append(f"-p{password}")
+            extract_cmd.extend([archive_path, out_dir + "/"])
+        elif shutil.which("7z"):
+            extract_cmd = ["7z", "x", "-y", f"-o{out_dir}"]
+            if password:
+                extract_cmd.append(f"-p{password}")
+            extract_cmd.append(archive_path)
+        else:
+            raise RuntimeError("VPS 缺少解压工具，请执行: apt install -y p7zip-full unzip")
+
+        append_upload_log(f"[解压] 正在解压: {fname}")
+        p_ex = subprocess.run(extract_cmd, capture_output=True, text=True)
+        if p_ex.returncode != 0:
+            raise RuntimeError(f"解压失败: {(p_ex.stderr or p_ex.stdout)[-300:]}")
+
+        try:
+            os.remove(archive_path)
+        except Exception:
+            pass
+
+        append_upload_log(f"[解压] 正在上传解压结果 -> {dest_remote}")
+        p_up = subprocess.run(
+            ["rclone", "copy", out_dir, dest_remote, "--config", RCLONE_CONF, "--transfers", "4", "--retries", "3"],
+            capture_output=True, text=True
+        )
+        if p_up.returncode != 0:
+            raise RuntimeError(f"上传解压文件失败: {(p_up.stderr or p_up.stdout)[-300:]}")
+
+        append_upload_log(f"[解压] 完成并已清理本地临时文件: {fname} -> {dest_remote}")
+    except Exception as e:
+        append_upload_log(f"[解压失败] {fname}: {e}")
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
 def exec_cmd(cfg, cmd):
     ctype = cmd.get("type")
+    if ctype == "extract":
+        threading.Thread(target=run_extract_job, args=(cmd,), daemon=True).start()
+        return
     if ctype == "addUri":
         uri = (cmd.get("uri") or "").strip()
         if not uri:
