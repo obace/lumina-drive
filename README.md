@@ -50,7 +50,7 @@
 - **在线预览与分发**
   - 支持图片、视频、音频、PDF、**Markdown 富文本渲染**、**代码高亮 / JSON 格式化**、**CSV/TSV 表格预览**。
   - **在线编辑保存**：支持 `.md` / `.txt` / `.json` / `.csv` / 常见代码文件在浏览器内编辑（`Tab` 缩进、`Ctrl/Cmd + S` 保存），通过预签名 PUT 直写回 S3，零 Worker 流量中转。
-  - **Office 在线阅读**：`.docx` / `.xlsx` / `.xls` 默认纯前端隐私本地解析（不经第三方），一键切换 Microsoft Office Online Viewer 高清排版（`.doc` / `.ppt` / `.pptx` 支持确认后调用微软预览）。
+  - **Office 在线阅读与编辑**：`.docx` / `.xlsx` / `.xls` 默认纯前端隐私本地解析，支持一键切换 Microsoft Office Online Viewer 高清排版；对接自建 **ONLYOFFICE Document Server** 后可开启完整版 Word / Excel / PPT 在线编辑并自动回调写回 S3。
   - **压缩包浏览与云端解压**：`.zip` 基于 HTTP Range 请求按需读取目录与单文件预览/下载；大包或 `.rar` / `.7z` / `.tar.*` / 加密包可一键下发给在线 VPS 节点解压回传并自动清理本地缓存。
   - **永久图床（`/i/:code`）**：生成固定短链并 302 跳转至内联预签名地址，内置 Markdown / HTML / BBCode 一键复制。
   - **独立分享页（`/s/:code`）**：支持提取码与过期时间控制，提供 IINA / PotPlayer / VLC 外部播放器直链调用与直链复制。
@@ -205,6 +205,24 @@ systemctl restart lumina-aria2 lumina-agent
 
 ---
 
+## ONLYOFFICE 在线编辑（可选）
+
+如需完整版 Word / Excel / PPT 在线编辑并自动保存回 S3，可在独立的 VPS 上（建议 **≥ 2 vCPU / 4 GB RAM**，勿与低内存下载节点混装）运行仓库附带的 [docs/onlyoffice/docker-compose.yml](docs/onlyoffice/docker-compose.yml)：
+
+```bash
+# 1. 下载编排文件并替换 JWT_SECRET
+mkdir -p onlyoffice && cd onlyoffice
+curl -fsSL https://raw.githubusercontent.com/obace/lumina-drive/main/docs/onlyoffice/docker-compose.yml -o docker-compose.yml
+sed -i "s/CHANGE_ME_TO_A_STRONG_SECRET/$(openssl rand -hex 24)/" docker-compose.yml
+
+# 2. 启动容器并通过 Caddy / Nginx / Cloudflare Tunnel 暴露 HTTPS 域名（如 https://docs.example.com）
+docker compose up -d
+```
+
+启动完成后，进入云盘后台 **设置 → ONLYOFFICE 在线编辑**，填入你的 HTTPS 地址与相同 `JWT_SECRET`，点击「保存配置」并「测试连通性」。保存文档时 Worker 会校验回调令牌与 JWT，自动将最新版本写回对应 S3 存储源。
+
+---
+
 ## 路由概览
 
 | 路径 | 权限 | 说明 |
@@ -223,6 +241,7 @@ systemctl restart lumina-aria2 lumina-agent
 ```text
 .
 ├── docs/
+│   ├── onlyoffice/docker-compose.yml # ONLYOFFICE 独立部署模板
 │   ├── login-light.jpg      # 登录页预览（浅色）
 │   ├── login-dark.jpg       # 登录页预览（深色）
 │   ├── dashboard-light.jpg  # 后台页面预览（浅色）

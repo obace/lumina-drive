@@ -1,5 +1,5 @@
 // Lumina Drive Frontend (ES Module)
-import { canRichPreview, renderRichPreview } from './preview.js?v=w22';
+import { canRichPreview, renderRichPreview, destroyActiveEditors } from './preview.js?v=w23';
 
 const EXTRACT_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz']);
 
@@ -1039,7 +1039,89 @@ async function loadSettings() {
           • 查看服务、已同步存储源与上传日志：<code>lumina-status</code>
         </div>
       </div>
+
+      <div class="settings-card glass">
+        <div class="settings-card-head">
+          <div>
+            <h3>ONLYOFFICE 在线编辑（可选 · 独立容器）</h3>
+            <p>对接自建 <strong>ONLYOFFICE Document Server</strong> 实现完整版 Word / Excel / PPT 在线编辑，保存后自动回调写回 S3（建议独立 ≥ 2C4G VPS 运行，勿装在低内存下载机上）</p>
+          </div>
+          <span class="pill-badge" id="oo-status-badge"><span class="dot"></span>检测中</span>
+        </div>
+
+        <div class="settings-grid">
+          <div class="field">
+            <label>Document Server 地址（HTTPS）</label>
+            <input id="oo-url" type="url" placeholder="https://docs.example.com" />
+          </div>
+          <div class="field">
+            <label>JWT Secret（留空保留原值）</label>
+            <input id="oo-jwt" type="password" autocomplete="off" placeholder="与容器 JWT_SECRET 保持一致" />
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-oo-save" class="btn btn-primary btn-sm">保存配置</button>
+          <button id="btn-oo-test" class="btn btn-secondary btn-sm">测试连通性</button>
+          <button id="btn-oo-compose" class="btn btn-secondary btn-sm">复制 docker-compose.yml</button>
+        </div>
+      </div>
     `;
+
+    // Bind ONLYOFFICE settings card
+    (async () => {
+      try {
+        const oo = await api('/api/onlyoffice/config');
+        $('#oo-url').value = oo.url || '';
+        const badge = $('#oo-status-badge');
+        if (badge) {
+          badge.innerHTML = oo.enabled
+            ? `<span class="dot green"></span>已配置${oo.hasJwt ? ' · JWT' : ''}`
+            : `<span class="dot"></span>未配置`;
+        }
+        if (oo.hasJwt) $('#oo-jwt').placeholder = '已设置（留空保持不变）';
+      } catch {}
+    })();
+
+    $('#btn-oo-save')?.addEventListener('click', async () => {
+      const urlVal = $('#oo-url').value.trim();
+      const jwtVal = $('#oo-jwt').value;
+      try {
+        const r = await api('/api/onlyoffice/config', {
+          method: 'POST',
+          body: JSON.stringify({ url: urlVal, jwtSecret: jwtVal }),
+        });
+        $('#oo-jwt').value = '';
+        $('#oo-status-badge').innerHTML = r.enabled
+          ? `<span class="dot green"></span>已配置${r.hasJwt ? ' · JWT' : ''}`
+          : `<span class="dot"></span>未配置`;
+        if (r.hasJwt) $('#oo-jwt').placeholder = '已设置（留空保持不变）';
+        toast(r.enabled ? 'ONLYOFFICE 配置已保存' : '已禁用 ONLYOFFICE', 'success');
+      } catch (err) {
+        toast(`保存失败：${err.message}`, 'error');
+      }
+    });
+
+    $('#btn-oo-test')?.addEventListener('click', async () => {
+      const urlVal = $('#oo-url').value.trim();
+      try {
+        const r = await api('/api/onlyoffice/test', {
+          method: 'POST',
+          body: JSON.stringify({ url: urlVal }),
+        });
+        toast(r.ok ? 'ONLYOFFICE 连通性正常 (/healthcheck = true)' : `返回异常：${r.result || r.error || r.status}`, r.ok ? 'success' : 'error');
+      } catch (err) {
+        toast(`连接失败：${err.message}`, 'error');
+      }
+    });
+
+    $('#btn-oo-compose')?.addEventListener('click', () => {
+      const compose = `services:\n  onlyoffice:\n    image: onlyoffice/documentserver:latest\n    container_name: lumina-onlyoffice\n    restart: unless-stopped\n    ports:\n      - "127.0.0.1:8080:80"\n    environment:\n      JWT_ENABLED: "true"\n      JWT_SECRET: "CHANGE_ME_TO_A_STRONG_SECRET"\n      JWT_HEADER: "Authorization"\n      JWT_IN_BODY: "true"\n    volumes:\n      - ./data:/var/www/onlyoffice/Data\n      - ./logs:/var/log/onlyoffice\n`;
+      navigator.clipboard.writeText(compose).then(
+        () => toast('已复制 docker-compose.yml（请将 JWT_SECRET 改为随机密钥）', 'success'),
+        () => toast('复制失败，请查看仓库 docs/onlyoffice/docker-compose.yml', 'error')
+      );
+    });
 
     el.querySelectorAll('[data-st-rename]').forEach((btn) =>
       btn.addEventListener('click', () => {
@@ -1964,6 +2046,7 @@ async function openExtractDialog(file) {
 }
 
 function closePreview() {
+  destroyActiveEditors();
   state.previewIndex = -1;
   $('#preview-stage').innerHTML = '';
   $('#preview-modal').classList.add('hidden');

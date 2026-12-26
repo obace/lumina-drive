@@ -102,3 +102,51 @@ export async function decryptSecret(cipher, appSecret) {
   );
   return dec.decode(pt);
 }
+
+export async function signJwtHs256(payload, secret) {
+  const header = toBase64Url(enc.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
+  const body = toBase64Url(enc.encode(JSON.stringify(payload)));
+  const input = `${header}.${body}`;
+  const key = await importHmacKey(secret);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(input));
+  return `${input}.${toBase64Url(sig)}`;
+}
+
+export async function verifyJwtHs256(token, secret) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [h, b, s] = parts;
+  const key = await importHmacKey(secret);
+  const expected = toBase64Url(await crypto.subtle.sign('HMAC', key, enc.encode(`${h}.${b}`)));
+  if (!(await safeEqual(s, expected))) return null;
+  try {
+    const data = JSON.parse(dec.decode(fromBase64Url(b)));
+    if (data.exp && Date.now() / 1000 > data.exp) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function signCallbackToken(data, secret) {
+  const payload = toBase64Url(enc.encode(JSON.stringify(data)));
+  const key = await importHmacKey(secret + '::oo-cb-v1');
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+  return `${payload}.${toBase64Url(sig)}`;
+}
+
+export async function verifyCallbackToken(token, secret) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const key = await importHmacKey(secret + '::oo-cb-v1');
+  const expected = toBase64Url(await crypto.subtle.sign('HMAC', key, enc.encode(payload)));
+  if (!(await safeEqual(sig, expected))) return null;
+  try {
+    const data = JSON.parse(dec.decode(fromBase64Url(payload)));
+    if (!data.exp || data.exp < Date.now()) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}

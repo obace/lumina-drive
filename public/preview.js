@@ -376,10 +376,24 @@ async function renderTextPreview(stage, file, ctx) {
 // ---------------------------------------------------------------------------
 // 2. Office Online Reader (Local Privacy Mode + Microsoft Office Online Viewer)
 // ---------------------------------------------------------------------------
+let activeOoEditor = null;
+export function destroyActiveEditors() {
+  if (activeOoEditor) {
+    try { activeOoEditor.destroyEditor(); } catch {}
+    activeOoEditor = null;
+  }
+}
+
 async function renderOfficePreview(stage, file, ctx) {
+  destroyActiveEditors();
   const ext = String(file.ext || '').toLowerCase();
   const supportsLocal = ext === 'docx' || ext === 'xlsx' || ext === 'xls';
-  let mode = supportsLocal ? 'local' : 'ms';
+  let ooEnabled = false;
+  try {
+    const oo = await ctx.api('/api/onlyoffice/config');
+    ooEnabled = Boolean(oo && oo.enabled);
+  } catch {}
+  let mode = ooEnabled ? 'onlyoffice' : supportsLocal ? 'local' : 'ms';
   let activeSheet = 0;
   let workbook = null;
   let filterText = '';
@@ -402,6 +416,7 @@ async function renderOfficePreview(stage, file, ctx) {
     <div class="pv-shell">
       <div class="pv-toolbar">
         <div class="pv-tabs">
+          ${ooEnabled ? `<button class="pv-tab" data-mode="onlyoffice">在线编辑</button>` : ''}
           ${supportsLocal ? `<button class="pv-tab" data-mode="local">隐私本地</button>` : ''}
           <button class="pv-tab" data-mode="ms">微软高清</button>
         </div>
@@ -444,10 +459,42 @@ async function renderOfficePreview(stage, file, ctx) {
   }
 
   async function paint() {
+    destroyActiveEditors();
     stage.querySelectorAll('.pv-tabs .pv-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
     note.classList.toggle('hidden', mode !== 'ms');
     sheetTabs.classList.add('hidden');
     if (filterInput) filterInput.style.display = isSheet && mode === 'local' ? '' : 'none';
+
+    if (mode === 'onlyoffice') {
+      body.innerHTML = loadingHtml('正在连接 ONLYOFFICE 编辑器…');
+      try {
+        const res = await ctx.api('/api/onlyoffice/editor-config', {
+          method: 'POST',
+          body: JSON.stringify({ storageId: ctx.storageId, key: file.key }),
+        });
+        await loadScript(res.apiJsUrl);
+        if (!window.DocsAPI || !window.DocsAPI.DocEditor) {
+          throw new Error('ONLYOFFICE DocsAPI 未加载成功');
+        }
+        const mountId = `oo-editor-${Date.now()}`;
+        body.innerHTML = `<div id="${mountId}" style="width:100%;height:100%;"></div>`;
+        activeOoEditor = new window.DocsAPI.DocEditor(mountId, res.config);
+        stat.textContent = `ONLYOFFICE · 保存后自动写回 S3`;
+      } catch (err) {
+        body.innerHTML = `
+          <div class="pv-center">
+            <h3>无法启动 ONLYOFFICE 编辑器</h3>
+            <p>${esc(err.message)}。请检查设置中的 ONLYOFFICE 地址、HTTPS 与 JWT Secret。</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+              ${supportsLocal ? `<button type="button" class="pv-btn primary" id="pv-oo-local">改用隐私本地预览</button>` : ''}
+              <a class="pv-btn" href="${esc(ctx.downloadUrl)}" target="_blank" rel="noopener">直接下载</a>
+            </div>
+          </div>`;
+        const lb = body.querySelector('#pv-oo-local');
+        if (lb) lb.addEventListener('click', () => { mode = 'local'; paint(); });
+      }
+      return;
+    }
 
     if (mode === 'ms') {
       if (!supportsLocal) {

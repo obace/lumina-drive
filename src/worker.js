@@ -7,6 +7,10 @@ import {
   verifySession,
   encryptSecret,
   decryptSecret,
+  signJwtHs256,
+  verifyJwtHs256,
+  signCallbackToken,
+  verifyCallbackToken,
 } from './crypto.js';
 import {
   s3ListAllObjects,
@@ -327,6 +331,31 @@ async function migrateThumbs(storage, thumbs, pairs) {
   if (toDel.length) await s3DeleteKeys(storage, toDel).catch(() => {});
 }
 
+async function getOnlyOfficeConfig(env) {
+  const urlRaw = (await getConfig(env, 'onlyoffice_url')) || env.ONLYOFFICE_URL || '';
+  const url = String(urlRaw).trim().replace(/\/+$/, '');
+  const encJwt = await getConfig(env, 'onlyoffice_jwt_enc');
+  let jwtSecret = env.ONLYOFFICE_JWT_SECRET || '';
+  if (encJwt) {
+    try {
+      jwtSecret = await decryptSecret(encJwt, getAppSecret(env));
+    } catch {}
+  }
+  return {
+    enabled: Boolean(url),
+    url,
+    jwtSecret,
+    hasJwt: Boolean(jwtSecret),
+  };
+}
+
+function onlyOfficeDocType(ext) {
+  const e = String(ext || '').toLowerCase();
+  if (['xls', 'xlsx', 'xlsm', 'xlsb', 'ods', 'csv', 'tsv'].includes(e)) return 'cell';
+  if (['ppt', 'pptx', 'pps', 'ppsx', 'odp'].includes(e)) return 'slide';
+  return 'word';
+}
+
 // ---------------------------------------------------------------------------
 // Auto-initialize D1 Schema (zero-touch for one-click Deploy to Cloudflare)
 // ---------------------------------------------------------------------------
@@ -369,6 +398,45 @@ export default {
       if (env.DB && (p.startsWith('/api/') || p.startsWith('/i/') || p.startsWith('/s/'))) {
         await ensureSchema(env.DB);
       }
+      // Public ONLYOFFICE save callback (authenticated via HMAC token + optional JWT)
+      if (p === '/api/onlyoffice/callback' && m === 'POST') {
+        const ct = url.searchParams.get('ct') || '';
+        const cbData = await verifyCallbackToken(ct, getAppSecret(env));
+        if (!cbData || !cbData.storageId || !cbData.key) {
+          return json({ error: 1, message: 'Invalid callback token' }, 403);
+        }
+        const oo = await getOnlyOfficeConfig(env);
+        const body = await parseJson(req);
+
+        if (oo.jwtSecret) {
+          const authHdr = req.headers.get('authorization') || '';
+          const hdrTok = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
+          const verified = (hdrTok && (await verifyJwtHs256(hdrTok, oo.jwtSecret))) ||
+            (body.token && (await verifyJwtHs256(body.token, oo.jwtSecret)));
+          if (!verified) {
+            return json({ error: 1, message: 'JWT verification failed' }, 403);
+          }
+          const payload = verified.payload || verified;
+          if (payload && typeof payload === 'object') {
+            Object.assign(body, payload);
+          }
+        }
+
+        const status = Number(body.status || 0);
+        // 2 = Ready for saving, 6 = Force save
+        if ((status === 2 || status === 6) && body.url) {
+          const storage = await getStorageById(env, cbData.storageId);
+          if (!storage) return json({ error: 1, message: 'Storage not found' }, 404);
+          const dlResp = await fetch(body.url);
+          if (!dlResp.ok) {
+            return json({ error: 1, message: `Fetch edited file failed (${dlResp.status})` }, 502);
+          }
+          const buf = await dlResp.arrayBuffer();
+          await s3PutObject(storage, cbData.key, buf, guessContentType(baseName(cbData.key)));
+        }
+        return json({ error: 0 });
+      }
+
       // Public health
       if (p === '/api/health' && m === 'GET') {
         const storages = await listStoragesRaw(env);
@@ -1331,6 +1399,115 @@ export default {
           });
           await env.DB.batch(stmts);
           return json({ ok: true, queued: stmts.length, nodeId, storageName: storage.name, prefix });
+        }
+
+        if (p === '/api/onlyoffice/config' && m === 'GET') {
+          const oo = await getOnlyOfficeConfig(env);
+          return json({ ok: true, enabled: oo.enabled, url: oo.url, hasJwt: oo.hasJwt });
+        }
+
+        if (p === '/api/onlyoffice/config' && m === 'POST') {
+          const b = await parseJson(req);
+          const rawUrl = String(b.url || '').trim().replace(/\/+$/, '');
+          if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+            return json({ error: '请输入以 https:// 或 http:// 开头的 ONLYOFFICE 地址' }, 400);
+          }
+          await setConfig(env, 'onlyoffice_url', rawUrl);
+          if (b.clearJwt) {
+            await setConfig(env, 'onlyoffice_jwt_enc', '');
+          } else if (typeof b.jwtSecret === 'string' && b.jwtSecret.trim()) {
+            await setConfig(env, 'onlyoffice_jwt_enc', await encryptSecret(b.jwtSecret.trim(), getAppSecret(env)));
+          }
+          const oo = await getOnlyOfficeConfig(env);
+          return json({ ok: true, enabled: oo.enabled, url: oo.url, hasJwt: oo.hasJwt });
+        }
+
+        if (p === '/api/onlyoffice/test' && m === 'POST') {
+          const b = await parseJson(req);
+          const oo = await getOnlyOfficeConfig(env);
+          const testUrl = String(b.url || oo.url || '').trim().replace(/\/+$/, '');
+          if (!testUrl || !/^https?:\/\//i.test(testUrl)) {
+            return json({ error: '请先填写有效的 ONLYOFFICE 服务地址' }, 400);
+          }
+          try {
+            const resp = await fetch(`${testUrl}/healthcheck`, { method: 'GET' });
+            const txt = (await resp.text()).trim();
+            const ok = resp.ok && txt.toLowerCase() === 'true';
+            return json({ ok, status: resp.status, result: txt.slice(0, 80) });
+          } catch (err) {
+            return json({ ok: false, error: err.message || '无法连接 ONLYOFFICE 服务' }, 502);
+          }
+        }
+
+        if (p === '/api/onlyoffice/editor-config' && m === 'POST') {
+          const oo = await getOnlyOfficeConfig(env);
+          if (!oo.enabled) {
+            return json({ error: '尚未配置 ONLYOFFICE Document Server，请先在设置中填写服务地址' }, 400);
+          }
+          const b = await parseJson(req);
+          const storage = await resolveStorage(b.storageId);
+          const key = sanitizeKey(b.key || '');
+          if (!key || key.startsWith(SYSTEM_PREFIX)) {
+            return json({ error: '无效文件路径' }, 400);
+          }
+          const filename = baseName(key);
+          const ext = getFileExt(filename);
+          const head = await s3HeadObject(storage, key).catch(() => ({}));
+          const docKeyRaw = `${storage.id}:${key}:${head.etag || ''}:${head.size || ''}:${head.lastModified || ''}`;
+          const docKey = (await sha256Hex(docKeyRaw)).slice(0, 32);
+
+          const fileUrl = await s3PresignGet(storage, key, {
+            download: false,
+            filename,
+            contentType: guessContentType(filename),
+            expiresIn: 6 * 3600,
+          });
+          const cbToken = await signCallbackToken(
+            { storageId: storage.id, key, exp: Date.now() + 6 * 3600 * 1000 },
+            getAppSecret(env)
+          );
+          const callbackUrl = `${getBaseUrl(req)}/api/onlyoffice/callback?ct=${encodeURIComponent(cbToken)}`;
+
+          const config = {
+            documentType: onlyOfficeDocType(ext),
+            type: 'desktop',
+            width: '100%',
+            height: '100%',
+            document: {
+              fileType: ext,
+              key: docKey,
+              title: filename,
+              url: fileUrl,
+              permissions: {
+                edit: true,
+                download: true,
+                print: true,
+                comment: true,
+              },
+            },
+            editorConfig: {
+              mode: 'edit',
+              lang: 'zh-CN',
+              callbackUrl,
+              user: { id: 'admin', name: 'Lumina User' },
+              customization: {
+                autosave: true,
+                forcesave: true,
+                compactHeader: true,
+              },
+            },
+          };
+
+          if (oo.jwtSecret) {
+            config.token = await signJwtHs256(config, oo.jwtSecret);
+          }
+
+          return json({
+            ok: true,
+            onlyofficeUrl: oo.url,
+            apiJsUrl: `${oo.url}/web-apps/apps/api/documents/api.js`,
+            config,
+          });
         }
 
         if (p === '/api/offline/extract' && m === 'POST') {
