@@ -1,0 +1,16 @@
+name = "lumina-drive"
+main = "src/worker.js"
+compatibility_date = "2025-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/i/*", "/s/*"]
+
+[vars]
+SITE_TITLE = "Lumina Drive"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lumina-drive-db"

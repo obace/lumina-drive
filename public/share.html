@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文件分享 — Lumina Drive</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=w20" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=w20" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=w20" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('lumina_share_theme') || localStorage.getItem('lumina_theme');
+      var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <style>
+    /* Minimal Mist Blue (极简雾霾蓝) — unified with main Lumina Drive app */
+    :root {
+      --bg: #f2f4f7;
+      --surface: rgba(255, 255, 255, 0.80);
+      --surface-solid: rgba(255, 255, 255, 0.92);
+      --surface-hover: rgba(30, 48, 72, 0.048);
+      --border: rgba(30, 48, 72, 0.08);
+      --border-strong: rgba(30, 48, 72, 0.14);
+      --text: #1f2937;
+      --text-secondary: #516072;
+      --text-muted: #8492a6;
+      --accent: #3b6ea5;
+      --accent-2: #5b8bbf;
+      --accent-3: #7da6d2;
+      --accent-soft: rgba(59, 110, 165, 0.12);
+      --success: #2a8559;
+      --danger: #c94442;
+      --shadow-sm: 0 1px 3px rgba(30, 48, 72, 0.05);
+      --shadow-md: 0 6px 20px rgba(30, 48, 72, 0.07);
+      --shadow-stage: 0 18px 46px rgba(30, 48, 72, 0.11);
+      --shadow-btn: 0 2px 8px rgba(59, 110, 165, 0.22);
+      --font: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #151920;
+      --surface: rgba(25, 30, 38, 0.78);
+      --surface-solid: rgba(34, 40, 50, 0.90);
+      --surface-hover: rgba(235, 242, 252, 0.07);
+      --border: rgba(235, 242, 252, 0.09);
+      --border-strong: rgba(235, 242, 252, 0.15);
+      --text: #e8edf4;
+      --text-secondary: #a4b1c2;
+      --text-muted: #738196;
+      --accent: #6ea8e5;
+      --accent-2: #558fd0;
+      --accent-3: #9cc4ee;
+      --accent-soft: rgba(110, 168, 229, 0.18);
+      --success: #52c790;
+      --danger: #f07b79;
+      --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.22);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+      --shadow-stage: 0 22px 52px rgba(0, 0, 0, 0.48);
+      --shadow-btn: 0 2px 10px rgba(110, 168, 229, 0.18);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: var(--font);
+      background:
+        radial-gradient(65% 55% at 14% 10%, rgba(125, 166, 210, 0.18), transparent 65%),
+        radial-gradient(58% 52% at 88% 92%, rgba(59, 110, 165, 0.12), transparent 65%),
+        url('/bg-minimal-light.jpg?v=w16') center / cover no-repeat fixed;
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    [data-theme="dark"] body {
+      background:
+        radial-gradient(65% 55% at 14% 10%, rgba(110, 168, 229, 0.12), transparent 65%),
+        radial-gradient(58% 52% at 88% 92%, rgba(59, 110, 165, 0.10), transparent 65%),
+        url('/bg-minimal-dark.jpg?v=w16') center / cover no-repeat fixed;
+      background-color: var(--bg);
+    }
+
+    .hidden { display: none !important; }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Page Shell */
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 14px 24px;
+    }
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 14px 10px 16px;
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text);
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(145deg, #ffffff, #edf1f6);
+      color: #67798e;
+      border: 1px solid #c5d2e0;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(59, 110, 165, 0.10);
+      flex-shrink: 0;
+    }
+    .brand-icon .prism-top { fill: #3b6ea5; }
+    [data-theme="dark"] .brand-icon {
+      background: linear-gradient(145deg, #27303c, #1c222b);
+      color: #94a6ba;
+      border: 1px solid rgba(110, 168, 229, 0.28);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    }
+    [data-theme="dark"] .brand-icon .prism-top { fill: #6ea8e5; }
+    .brand-icon svg { width: 22px; height: 22px; }
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(59, 110, 165, 0.18);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    [data-theme="dark"] .brand-badge { border-color: rgba(110, 168, 229, 0.24); }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 999px;
+      background: var(--success);
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .btn-sm { height: 34px; padding: 0 13px; font-size: 12.5px; border-radius: 9px; }
+    .btn-lg { height: 44px; padding: 0 22px; font-size: 14px; border-radius: 11px; }
+    .btn-block { width: 100%; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4b7db5, #346296);
+      color: #f7fafd;
+      border-color: #346296;
+      box-shadow: var(--shadow-btn);
+      font-weight: 600;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #5689c2, #3b6ea5);
+      border-color: #3b6ea5;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(59, 110, 165, 0.28);
+    }
+    [data-theme="dark"] .btn-primary {
+      background: linear-gradient(135deg, #7fb3ea, #5a94d3);
+      color: #142230;
+      border-color: #5a94d3;
+    }
+    [data-theme="dark"] .btn-primary:hover {
+      background: linear-gradient(135deg, #9cc4ee, #6ea8e5);
+      border-color: #6ea8e5;
+    }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-secondary {
+      background: var(--surface-solid);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent-2);
+    }
+
+    .btn-chip {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: var(--surface-solid);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .btn-chip:hover {
+      color: var(--accent);
+      border-color: var(--accent-2);
+      background: var(--accent-soft);
+    }
+    .btn-chip svg { width: 13px; height: 13px; }
+
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text-secondary);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.16s ease;
+    }
+    .icon-btn:hover { color: var(--accent); border-color: var(--accent-2); }
+    .icon-btn svg { width: 16px; height: 16px; }
+
+    /* Main Container */
+    .main {
+      flex: 1;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 8px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* Showcase Layout */
+    .showcase {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      animation: fadeUp 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Stage */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--surface);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-stage);
+    }
+
+    .stage-video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 74vh;
+      background: #0d1117;
+      display: block;
+    }
+    .stage-image-wrap {
+      position: relative;
+      width: 100%;
+      min-height: 360px;
+      max-height: 76vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(235, 240, 246, 0.45);
+      padding: 24px;
+      cursor: zoom-in;
+    }
+    [data-theme="dark"] .stage-image-wrap {
+      background: rgba(15, 19, 25, 0.65);
+    }
+    .stage-image-wrap img {
+      max-width: 100%;
+      max-height: calc(76vh - 48px);
+      border-radius: 12px;
+      object-fit: contain;
+      box-shadow: var(--shadow-md);
+    }
+
+    .stage-audio {
+      padding: 54px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      background: linear-gradient(155deg, rgba(125, 166, 210, 0.14), var(--surface) 60%, rgba(59, 110, 165, 0.08));
+      text-align: center;
+    }
+    .disc-art {
+      width: 108px; height: 108px; border-radius: 999px;
+      background: linear-gradient(135deg, #4b7db5, #7da6d2);
+      display: flex; align-items: center; justify-content: center;
+      color: #f7fafd;
+      box-shadow: 0 14px 34px rgba(59, 110, 165, 0.25);
+    }
+    [data-theme="dark"] .disc-art {
+      background: linear-gradient(135deg, #6ea8e5, #477ab4);
+      color: #142230;
+    }
+    .disc-art svg { width: 46px; height: 46px; }
+    .stage-audio audio { width: min(640px, 100%); }
+
+    .stage-pdf {
+      width: 100%;
+      height: 76vh;
+      border: none;
+      display: block;
+      background: #fff;
+    }
+
+    .stage-generic {
+      padding: 64px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 14px;
+      background: linear-gradient(155deg, rgba(125, 166, 210, 0.12), var(--surface) 62%, rgba(59, 110, 165, 0.06));
+    }
+    .file-hero-icon {
+      width: 88px; height: 88px; border-radius: 22px;
+      background: var(--surface-solid);
+      border: 1px solid rgba(59, 110, 165, 0.22);
+      color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: var(--shadow-md);
+    }
+    [data-theme="dark"] .file-hero-icon {
+      border-color: rgba(110, 168, 229, 0.26);
+    }
+    .file-hero-icon svg { width: 42px; height: 42px; }
+    .file-hero-ext {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(59, 110, 165, 0.18);
+    }
+
+    /* Info & Action Deck */
+    .info-panel {
+      border-radius: 16px;
+      padding: 22px 26px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: center;
+      box-shadow: var(--shadow-sm);
+    }
+    .info-main { min-width: 0; display: flex; flex-direction: column; gap: 11px; }
+    .file-title {
+      margin: 0;
+      font-size: clamp(19px, 2.2vw, 25px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .meta-pill svg { width: 13px; height: 13px; opacity: 0.78; color: var(--accent); }
+    .info-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* External Player Strip */
+    .player-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 13px;
+      border-top: 1px solid var(--border);
+      margin-top: 2px;
+    }
+    .player-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    /* Centered Auth / Loading / Error Card */
+    .center-card {
+      width: 100%;
+      max-width: 440px;
+      margin: 40px auto;
+      padding: 42px 34px;
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: var(--shadow-stage);
+      animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .center-icon {
+      width: 64px; height: 64px; border-radius: 18px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(59, 110, 165, 0.22);
+      color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    [data-theme="dark"] .center-icon { border-color: rgba(110, 168, 229, 0.26); }
+    .center-icon svg { width: 30px; height: 30px; }
+    .center-icon.error {
+      background: rgba(201, 68, 66, 0.11);
+      border-color: rgba(201, 68, 66, 0.24);
+      color: var(--danger);
+    }
+    .center-title { margin: 0 0 8px; font-size: 21px; font-weight: 700; word-break: break-word; }
+    .center-desc { margin: 0 0 24px; font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; }
+
+    .pw-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 46px;
+      padding: 0 12px 0 15px;
+      border-radius: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      margin-bottom: 14px;
+      transition: all 0.16s ease;
+    }
+    .pw-group:focus-within {
+      background: var(--surface-solid);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .pw-group input {
+      flex: 1; border: none; background: transparent; outline: none;
+      color: var(--text); font: inherit; font-size: 14.5px; letter-spacing: 0.04em;
+    }
+    .err-box {
+      padding: 10px 14px; border-radius: 10px;
+      background: rgba(201, 68, 66, 0.11); color: var(--danger);
+      font-size: 13px; margin-bottom: 14px; text-align: left;
+    }
+
+    /* Fullscreen Lightbox for Images */
+    .lightbox {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(15, 20, 28, 0.90);
+      backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px; cursor: zoom-out;
+    }
+    .lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 14px 20px 26px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .footer strong { color: var(--text-secondary); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(25, 34, 48, 0.92);
+      border: 1px solid rgba(110, 168, 229, 0.25);
+      color: #f3f7fc;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+      animation: fadeUp 0.2s ease;
+    }
+
+    /* Loader */
+    .spinner {
+      width: 32px; height: 32px; border-radius: 999px;
+      border: 3px solid var(--accent-soft);
+      border-top-color: var(--accent);
+      margin: 0 auto 14px;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 820px) {
+      .topbar { padding: 10px 12px; }
+      .main { padding: 4px 12px 34px; }
+      .brand-badge { display: none; }
+      .stage-wrap { border-radius: 14px; }
+      .info-panel { grid-template-columns: 1fr; padding: 18px; gap: 16px; border-radius: 14px; }
+      .info-actions { width: 100%; }
+      .info-actions .btn-primary { flex: 1; }
+      .center-card { padding: 34px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="topbar-inner glass">
+        <a href="/" class="brand">
+          <div class="brand-icon">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M32 51L14 40.6V39.2L19.1 36.2L32 43.5L44.9 36.2L50 39.2V40.6L32 51Z" fill="currentColor" fill-opacity="0.45"/>
+              <path d="M32 41.2L14 30.8V29.4L19.1 26.4L32 33.7L44.9 26.4L50 29.4V30.8L32 41.2Z" fill="currentColor" fill-opacity="0.74"/>
+              <path class="prism-top" d="M32 12.6L50 23V24.4L32 34.8L14 24.4V23L32 12.6Z" fill="currentColor"/>
+            </svg>
+          </div>
+          <span id="nav-brand" class="brand-name">Lumina Drive</span>
+          <span class="brand-badge"><span class="live-dot"></span>S3 直链分发</span>
+        </a>
+        <div class="topbar-actions">
+          <button id="copy-share-top" class="btn btn-secondary btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>复制链接</span>
+          </button>
+          <button id="theme-btn" class="icon-btn" title="切换浅色/深色主题">
+            <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+            <svg id="icon-moon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="main">
+      <div class="center-card glass">
+        <div class="spinner"></div>
+        <div style="color:var(--text-secondary);font-size:14px;">正在加载分享内容…</div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      Powered by <strong>Lumina Drive</strong> · 边缘直链分发
+    </footer>
+  </div>
+
+  <div id="lightbox" class="lightbox hidden">
+    <img id="lightbox-img" alt="" />
+  </div>
+
+  <script>
+    const code = location.pathname.split('/').pop();
+    const mainEl = document.getElementById('main');
+
+    // Theme persistence (syncs initial preference with main app)
+    function applyTheme(t, persist) {
+      document.documentElement.setAttribute('data-theme', t);
+      if (persist) localStorage.setItem('lumina_share_theme', t);
+      document.getElementById('icon-sun').classList.toggle('hidden', t === 'light');
+      document.getElementById('icon-moon').classList.toggle('hidden', t !== 'light');
+    }
+    const initTheme = document.documentElement.getAttribute('data-theme') || 'light';
+    applyTheme(initTheme, false);
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      applyTheme(cur === 'dark' ? 'light' : 'dark', true);
+    });
+
+    function showToast(msg) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2400);
+    }
+
+    async function copyText(text, msg = '已复制到剪贴板') {
+      try { await navigator.clipboard.writeText(text); }
+      catch {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+      }
+      showToast(msg);
+    }
+
+    document.getElementById('copy-share-top').addEventListener('click', () => copyText(location.href, '分享链接已复制'));
+
+    function fmtBytes(bytes) {
+      if (!bytes) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.min(u.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : i === 1 ? 1 : 2) + ' ' + u[i];
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    const ICONS = {
+      size: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>`,
+      clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+      dl: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>`,
+      ext: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>`,
+      play: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7Z"/></svg>`,
+      copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+      lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="3"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+      file: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>`,
+      music: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+      err: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6m0-6 6 6"/></svg>`,
+    };
+
+    function renderError(title, desc) {
+      mainEl.innerHTML = `
+        <div class="center-card glass">
+          <div class="center-icon error">${ICONS.err}</div>
+          <h1 class="center-title">${esc(title)}</h1>
+          <p class="center-desc">${esc(desc)}</p>
+          <a href="/" class="btn btn-secondary btn-lg">返回首页</a>
+        </div>
+      `;
+    }
+
+    function renderShowcase(data, previewUrl, downloadUrl, posterUrl) {
+      let stageHtml = '';
+      if (data.type === 'video') {
+        const posterAttr = posterUrl ? `poster="${esc(posterUrl)}"` : '';
+        stageHtml = `<video class="stage-video" src="${esc(previewUrl)}" ${posterAttr} controls playsinline preload="metadata"></video>`;
+      } else if (data.type === 'image') {
+        stageHtml = `<div class="stage-image-wrap" id="img-stage"><img src="${esc(previewUrl)}" alt="${esc(data.name)}" /></div>`;
+      } else if (data.type === 'audio') {
+        stageHtml = `
+          <div class="stage-audio">
+            <div class="disc-art">${ICONS.music}</div>
+            <div style="font-size:18px;font-weight:700;word-break:break-word;max-width:720px;">${esc(data.name)}</div>
+            <audio src="${esc(previewUrl)}" controls preload="metadata"></audio>
+          </div>`;
+      } else if (data.type === 'pdf') {
+        stageHtml = `<iframe class="stage-pdf" src="${esc(previewUrl)}"></iframe>`;
+      } else {
+        stageHtml = `
+          <div class="stage-generic">
+            <div class="file-hero-icon">${ICONS.file}</div>
+            ${data.ext ? `<span class="file-hero-ext">${esc(data.ext)}</span>` : ''}
+            <p style="margin:0;color:var(--text-secondary);font-size:14px;">该文件格式暂不支持网页内嵌预览，请直接高速下载或新标签打开</p>
+          </div>`;
+      }
+
+      const expText = data.expiresAt
+        ? `有效期至 ${new Date(data.expiresAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+        : '永久有效';
+
+      const videoStrip = data.type === 'video' ? `
+        <div class="player-strip">
+          <span class="player-label">浏览器无声 / 黑屏？用外部播放器直链硬解：</span>
+          <a class="btn btn-chip" href="iina://weblink?url=${encodeURIComponent(previewUrl)}">${ICONS.play} IINA</a>
+          <a class="btn btn-chip" href="potplayer://${encodeURI(previewUrl)}">${ICONS.play} PotPlayer</a>
+          <a class="btn btn-chip" href="vlc://${encodeURI(previewUrl)}">${ICONS.play} VLC</a>
+          <button type="button" class="btn btn-chip" id="copy-direct-btn">${ICONS.copy} 复制播放直链</button>
+        </div>` : '';
+
+      mainEl.innerHTML = `
+        <section class="showcase">
+          <div class="stage-wrap">
+            ${stageHtml}
+          </div>
+
+          <div class="info-panel glass">
+            <div class="info-main">
+              <h1 class="file-title">${esc(data.name)}</h1>
+              <div class="meta-row">
+                <span class="meta-pill">${ICONS.size} ${fmtBytes(data.size)}</span>
+                ${data.ext ? `<span class="meta-pill" style="text-transform:uppercase;">${esc(data.ext)}</span>` : ''}
+                <span class="meta-pill">${ICONS.clock} ${esc(expText)}</span>
+              </div>
+              ${videoStrip}
+            </div>
+            <div class="info-actions">
+              <a class="btn btn-primary btn-lg" href="${esc(downloadUrl)}">
+                ${ICONS.dl}
+                <span>高速下载</span>
+              </a>
+              <a class="btn btn-secondary btn-lg" href="${esc(previewUrl)}" target="_blank" rel="noopener">
+                ${ICONS.ext}
+                <span>新标签</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      `;
+
+      const imgStage = document.getElementById('img-stage');
+      if (imgStage) {
+        imgStage.addEventListener('click', () => {
+          document.getElementById('lightbox-img').src = previewUrl;
+          document.getElementById('lightbox').classList.remove('hidden');
+        });
+      }
+      const copyDirect = document.getElementById('copy-direct-btn');
+      if (copyDirect) {
+        copyDirect.addEventListener('click', () => copyText(previewUrl, '直链已复制，可粘贴到播放器中'));
+      }
+    }
+
+    document.getElementById('lightbox').addEventListener('click', () => {
+      document.getElementById('lightbox').classList.add('hidden');
+    });
+
+    async function load() {
+      try {
+        const res = await fetch('/api/public/share/' + encodeURIComponent(code));
+        const data = await res.json();
+        if (!res.ok) {
+          return renderError(data.error || '分享链接无效', '该链接可能已过期、被删除或输入有误，请联系分享者重新生成。');
+        }
+        const site = data.siteTitle || 'Lumina Drive';
+        document.getElementById('nav-brand').textContent = site;
+        document.title = `${data.name} — ${site}`;
+
+        if (!data.needsPassword) {
+          renderShowcase(data, data.previewUrl, data.downloadUrl, data.posterUrl || null);
+          return;
+        }
+
+        mainEl.innerHTML = `
+          <div class="center-card glass">
+            <div class="center-icon">${ICONS.lock}</div>
+            <h1 class="center-title">${esc(data.name)}</h1>
+            <p class="center-desc">${fmtBytes(data.size)} · 此分享已开启访问保护，请输入提取码查看</p>
+            <form id="unlock-form">
+              <div class="pw-group">
+                <input id="pw" type="password" placeholder="请输入提取码" autocomplete="off" required />
+              </div>
+              <div id="err" class="err-box hidden"></div>
+              <button type="submit" class="btn btn-primary btn-lg btn-block">验证并查看文件</button>
+            </form>
+          </div>
+        `;
+        setTimeout(() => document.getElementById('pw')?.focus(), 80);
+
+        document.getElementById('unlock-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const pw = document.getElementById('pw').value.trim();
+          const err = document.getElementById('err');
+          err.classList.add('hidden');
+          const r = await fetch('/api/public/share/' + encodeURIComponent(code) + '/unlock', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pw }),
+          });
+          const u = await r.json();
+          if (!r.ok) {
+            err.textContent = u.error || '提取码不正确';
+            err.classList.remove('hidden');
+            return;
+          }
+          renderShowcase(data, u.previewUrl, u.downloadUrl, u.posterUrl || null);
+        });
+      } catch {
+        renderError('加载失败', '网络异常，请稍后刷新页面重试。');
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

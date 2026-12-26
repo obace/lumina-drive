@@ -1,0 +1,365 @@
+/* ==========================================================================
+   Lumina Drive — Minimal Gray-White + Mist Blue (雾霾蓝)
+   Scoped strictly to [data-ui="minimal"] — 70% calm cool gray-white canvas,
+   20% crisp translucent cards, 10% restrained mist-blue accents.
+   ========================================================================== */
+
+[data-ui="minimal"] {
+  --bg: #f2f4f7;
+  --bg-elevated: rgba(255, 255, 255, 0.80);
+  --bg-solid: rgba(255, 255, 255, 0.92);
+  --bg-hover: rgba(30, 48, 72, 0.048);
+  --bg-active: rgba(59, 110, 165, 0.11);
+  --border: rgba(30, 48, 72, 0.08);
+  --border-strong: rgba(30, 48, 72, 0.14);
+  --text: #1f2937;
+  --text-secondary: #516072;
+  --text-muted: #8492a6;
+  --accent: #3b6ea5;
+  --accent-2: #5b8bbf;
+  --accent-3: #7da6d2;
+  --accent-soft: rgba(59, 110, 165, 0.12);
+  --danger: #c94442;
+  --danger-soft: #fef2f2;
+  --success: #2a8559;
+  --warning: #c07a2c;
+  --shadow-sm: 0 1px 3px rgba(30, 48, 72, 0.05);
+  --shadow-md: 0 6px 20px rgba(30, 48, 72, 0.07);
+  --shadow-lg: 0 18px 44px rgba(30, 48, 72, 0.12);
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --font: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+[data-ui="minimal"][data-theme="dark"] {
+  --bg: #151920;
+  --bg-elevated: rgba(25, 30, 38, 0.78);
+  --bg-solid: rgba(34, 40, 50, 0.90);
+  --bg-hover: rgba(235, 242, 252, 0.07);
+  --bg-active: rgba(110, 168, 229, 0.16);
+  --border: rgba(235, 242, 252, 0.09);
+  --border-strong: rgba(235, 242, 252, 0.15);
+  --text: #e8edf4;
+  --text-secondary: #a4b1c2;
+  --text-muted: #738196;
+  --accent: #6ea8e5;
+  --accent-2: #558fd0;
+  --accent-3: #9cc4ee;
+  --accent-soft: rgba(110, 168, 229, 0.18);
+  --danger: #f07b79;
+  --danger-soft: rgba(240, 123, 121, 0.14);
+  --success: #52c790;
+  --warning: #e5a96b;
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 22px 52px rgba(0, 0, 0, 0.50);
+}
+
+/* Clean calm backdrop with subtle mist-blue ambient wash */
+[data-ui="minimal"] .ambient-bg {
+  display: none;
+}
+
+[data-ui="minimal"] body {
+  background:
+    radial-gradient(65% 55% at 14% 10%, rgba(125, 166, 210, 0.18), transparent 65%),
+    radial-gradient(58% 52% at 88% 92%, rgba(59, 110, 165, 0.12), transparent 65%),
+    url('/bg-minimal-light.jpg?v=w16') center / cover no-repeat fixed;
+  background-color: var(--bg);
+}
+
+[data-ui="minimal"][data-theme="dark"] body {
+  background:
+    radial-gradient(65% 55% at 14% 10%, rgba(110, 168, 229, 0.12), transparent 65%),
+    radial-gradient(58% 52% at 88% 92%, rgba(59, 110, 165, 0.10), transparent 65%),
+    url('/bg-minimal-dark.jpg?v=w16') center / cover no-repeat fixed;
+  background-color: var(--bg);
+}
+
+[data-ui="minimal"] .glass {
+  background: var(--bg-elevated);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Mist-Blue Buttons */
+[data-ui="minimal"] .btn {
+  border-radius: 9px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+[data-ui="minimal"] .btn-primary {
+  background: linear-gradient(135deg, #4b7db5, #346296);
+  color: #f7fafd;
+  border-color: #346296;
+  box-shadow: 0 2px 8px rgba(59, 110, 165, 0.22);
+}
+[data-ui="minimal"] .btn-primary:hover {
+  background: linear-gradient(135deg, #5689c2, #3b6ea5);
+  border-color: #3b6ea5;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 110, 165, 0.28);
+  filter: none;
+}
+[data-ui="minimal"][data-theme="dark"] .btn-primary {
+  background: linear-gradient(135deg, #7fb3ea, #5a94d3);
+  color: #142230;
+  border-color: #5a94d3;
+  box-shadow: 0 2px 10px rgba(110, 168, 229, 0.18);
+}
+[data-ui="minimal"][data-theme="dark"] .btn-primary:hover {
+  background: linear-gradient(135deg, #9cc4ee, #6ea8e5);
+  border-color: #6ea8e5;
+}
+[data-ui="minimal"] .btn-secondary {
+  background: var(--bg-solid);
+  color: var(--text);
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+[data-ui="minimal"] .btn-secondary:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-2);
+}
+[data-ui="minimal"] .icon-btn {
+  border-radius: 9px;
+  background: var(--bg-solid);
+  border-color: var(--border);
+}
+[data-ui="minimal"] .icon-btn:hover {
+  border-color: var(--accent-2);
+  color: var(--accent);
+}
+
+/* Porcelain Mist Logo Mark with Mist-Blue Top Prism */
+[data-ui="minimal"] .logo-mark {
+  background: linear-gradient(145deg, #ffffff, #edf1f6);
+  color: #67798e;
+  border: 1px solid #c5d2e0;
+  border-radius: 11px;
+  box-shadow: 0 2px 8px rgba(59, 110, 165, 0.10);
+}
+[data-ui="minimal"] .logo-mark .prism-top {
+  fill: #3b6ea5;
+}
+[data-ui="minimal"][data-theme="dark"] .logo-mark {
+  background: linear-gradient(145deg, #27303c, #1c222b);
+  color: #94a6ba;
+  border: 1px solid rgba(110, 168, 229, 0.28);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+[data-ui="minimal"][data-theme="dark"] .logo-mark .prism-top {
+  fill: #6ea8e5;
+}
+
+/* Layout */
+[data-ui="minimal"] .app-shell {
+  padding: 14px;
+  gap: 14px;
+}
+[data-ui="minimal"] .sidebar {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+[data-ui="minimal"] .nav-item {
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+[data-ui="minimal"] .nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+[data-ui="minimal"] .nav-item.active {
+  background: var(--bg-active);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+[data-ui="minimal"] .nav-item.active svg {
+  color: var(--accent);
+}
+[data-ui="minimal"] .nav-item.active .nav-count {
+  background: var(--bg-solid);
+  color: var(--accent);
+}
+
+[data-ui="minimal"] .quota-card {
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+[data-ui="minimal"] .quota-fill {
+  background: linear-gradient(90deg, #3b6ea5, #7da6d2);
+}
+[data-ui="minimal"][data-theme="dark"] .quota-fill {
+  background: linear-gradient(90deg, #558fd0, #9cc4ee);
+}
+[data-ui="minimal"] .quota-pct { color: var(--accent); }
+[data-ui="minimal"] .quota-mode {
+  background: rgba(42, 133, 89, 0.11);
+  color: var(--success);
+}
+
+[data-ui="minimal"] .topbar {
+  border-radius: 14px;
+  height: 60px;
+  box-shadow: var(--shadow-sm);
+}
+[data-ui="minimal"] .search-box {
+  border-radius: 10px;
+  background: var(--bg);
+  border-color: var(--border);
+}
+[data-ui="minimal"] .search-box:focus-within {
+  background: var(--bg-solid);
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+[data-ui="minimal"] .storage-switcher,
+[data-ui="minimal"] .select-pill {
+  border-radius: 9px;
+}
+[data-ui="minimal"] .segmented {
+  border-radius: 9px;
+  background: var(--bg);
+  border-color: var(--border);
+}
+[data-ui="minimal"] .seg-btn { border-radius: 7px; }
+[data-ui="minimal"] .seg-btn.active {
+  background: var(--bg-solid);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Soft Crisp Cards */
+[data-ui="minimal"] .card {
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+[data-ui="minimal"] .card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(59, 110, 165, 0.28);
+  box-shadow: var(--shadow-md);
+}
+[data-ui="minimal"][data-theme="dark"] .card:hover {
+  border-color: rgba(110, 168, 229, 0.30);
+}
+[data-ui="minimal"] .card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+[data-ui="minimal"] .card-thumb {
+  border-radius: 10px;
+  background: var(--bg);
+}
+[data-ui="minimal"] .type-badge {
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(30, 48, 72, 0.08);
+}
+
+[data-ui="minimal"] .list-view,
+[data-ui="minimal"] .settings-card,
+[data-ui="minimal"] .settings-hero,
+[data-ui="minimal"] .probe-card,
+[data-ui="minimal"] .share-item {
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+[data-ui="minimal"] .metric-fill {
+  background: linear-gradient(90deg, #3b6ea5, #7da6d2);
+}
+[data-ui="minimal"][data-theme="dark"] .metric-fill {
+  background: linear-gradient(90deg, #558fd0, #9cc4ee);
+}
+[data-ui="minimal"] .pill-badge {
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(59, 110, 165, 0.18);
+  color: var(--accent);
+}
+[data-ui="minimal"][data-theme="dark"] .pill-badge {
+  border-color: rgba(110, 168, 229, 0.24);
+}
+[data-ui="minimal"] .dialog-card {
+  border-radius: 18px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+}
+[data-ui="minimal"] .upload-tray,
+[data-ui="minimal"] .context-menu {
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+}
+[data-ui="minimal"] .batch-bar {
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+}
+[data-ui="minimal"] .provider-btn.active,
+[data-ui="minimal"] .modal-tab.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Cool Gray-White Editorial Login Page */
+[data-ui="minimal"] .login-hero {
+  max-width: 860px;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+[data-ui="minimal"] .login-showcase {
+  background: rgba(240, 244, 249, 0.62);
+  border-right: 1px solid var(--border);
+  padding: 46px 40px;
+}
+[data-ui="minimal"][data-theme="dark"] .login-showcase {
+  background: rgba(21, 26, 34, 0.60);
+}
+[data-ui="minimal"] .login-title {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+[data-ui="minimal"] .feat-icon {
+  border-radius: 11px;
+  background: var(--bg-solid);
+  border: 1px solid rgba(59, 110, 165, 0.20);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+[data-ui="minimal"][data-theme="dark"] .feat-icon {
+  border-color: rgba(110, 168, 229, 0.22);
+}
+[data-ui="minimal"] .login-pane {
+  background: var(--bg-elevated);
+  padding: 46px 38px;
+}
+[data-ui="minimal"] .input-group {
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+}
+[data-ui="minimal"] .input-group:focus-within {
+  background: var(--bg-solid);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+@media (max-width: 820px) {
+  [data-ui="minimal"] .app-shell { padding: 8px; gap: 8px; }
+  [data-ui="minimal"] .login-showcase { padding: 30px 24px 24px; border-right: none; border-bottom: 1px solid var(--border); }
+  [data-ui="minimal"] .login-pane { padding: 28px 24px 30px; }
+}

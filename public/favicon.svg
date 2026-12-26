@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EDF1F6"/>
+    </linearGradient>
+    <linearGradient id="topPlane" x1="16" y1="12" x2="48" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6695C6"/>
+      <stop offset="100%" stop-color="#3B6EA5"/>
+    </linearGradient>
+    <linearGradient id="midPlane" x1="14" y1="26" x2="50" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94A6BA"/>
+      <stop offset="100%" stop-color="#67798E"/>
+    </linearGradient>
+    <linearGradient id="botPlane" x1="14" y1="36" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#A1B0C2" stop-opacity="0.78"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft porcelain mist squircle -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#C5D2E0" stroke-opacity="0.92" stroke-width="1.5"/>
+
+  <!-- Bottom cool mist-gray layer -->
+  <path d="M32 51L14.5 41.2c-.9-.5-.9-1.8 0-2.3l4.6-2.6L32 43.5l12.9-7.2 4.6 2.6c.9.5.9 1.8 0 2.3L32 51Z" fill="url(#botPlane)"/>
+  <!-- Middle slate layer -->
+  <path d="M32 41.2L14.5 31.4c-.9-.5-.9-1.8 0-2.3l4.6-2.6L32 33.7l12.9-7.2 4.6 2.6c.9.5.9 1.8 0 2.3L32 41.2Z" fill="url(#midPlane)"/>
+  <!-- Top mist-blue diamond -->
+  <path d="M32 13l17.5 9.8c.9.5.9 1.8 0 2.3L32 34.9 14.5 25.1c-.9-.5-.9-1.8 0-2.3L32 13Z" fill="url(#topPlane)"/>
+  <!-- Subtle light facet on left half -->
+  <path d="M32 13v21.9L14.5 25.1c-.9-.5-.9-1.8 0-2.3L32 13Z" fill="#F4F8FC" fill-opacity="0.20"/>
+</svg>
