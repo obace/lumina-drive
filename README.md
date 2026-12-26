@@ -22,6 +22,7 @@
 ## 目录
 
 - [功能特性](#功能特性)
+- [界面预览](#界面预览)
 - [架构概览](#架构概览)
 - [快速部署](#快速部署)
   - [方式一：一键部署到 Cloudflare](#方式一一键部署到-cloudflare推荐)
@@ -59,6 +60,22 @@
 - **界面体验**
   - 采用 **极简雾霾蓝（Minimal Mist Blue）** 轻毛玻璃风格，内置浅色 / 深色模式切换。
   - 使用 URL Hash 路由，浏览器刷新可停留在当前视图。
+
+---
+
+## 界面预览
+
+### 登录页
+
+| 浅色模式 | 深色模式 |
+| :---: | :---: |
+| <img src="docs/login-light.jpg" alt="登录页浅色模式" width="100%" /> | <img src="docs/login-dark.jpg" alt="登录页深色模式" width="100%" /> |
+
+### 后台管理页
+
+| 浅色模式 | 深色模式 |
+| :---: | :---: |
+| <img src="docs/dashboard-light.jpg" alt="后台管理页浅色模式" width="100%" /> | <img src="docs/dashboard-dark.jpg" alt="后台管理页深色模式" width="100%" /> |
 
 ---
 
@@ -202,6 +219,11 @@ systemctl restart lumina-aria2 lumina-agent
 
 ```text
 .
+├── docs/
+│   ├── login-light.jpg      # 登录页预览（浅色）
+│   ├── login-dark.jpg       # 登录页预览（深色）
+│   ├── dashboard-light.jpg  # 后台页面预览（浅色）
+│   └── dashboard-dark.jpg   # 后台页面预览（深色）
 ├── migrations/
 │   └── 0001_init.sql        # D1 初始化迁移脚本
 ├── public/
